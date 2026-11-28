@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Eye-Line Prompter</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Prompter">
+<meta name="theme-color" content="#000000">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+:root{--bg:#0e0e0f;--ink:#ecebe7;--mute:#a3a3aa;--card:#19191b;--line:#2c2c30;--red:#ff3b30;
+  --st:env(safe-area-inset-top);--sb:env(safe-area-inset-bottom);--sl:env(safe-area-inset-left);--sr:env(safe-area-inset-right)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,system-ui,sans-serif}
+body{overflow-x:hidden}
+button{font:inherit;cursor:pointer}
+.wrap{max-width:720px;margin:0 auto;padding:calc(18px + var(--st)) calc(16px + var(--sr)) calc(40px + var(--sb)) calc(16px + var(--sl))}
+h1{font-size:30px;line-height:1.1;margin:6px 0 4px}
+.sub{color:var(--mute);margin:0 0 16px;font-size:15px}
+label.h{display:block;font-weight:700;margin:0 0 6px}
+textarea{width:100%;min-height:200px;font:16px/1.5 inherit;font-family:inherit;padding:14px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);resize:vertical}
+.meta{display:flex;justify-content:space-between;color:var(--mute);font-size:14px;margin:6px 2px 16px;gap:8px;flex-wrap:wrap}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 18px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+@media(max-width:520px){.grid{grid-template-columns:minmax(0,1fr)}}
+.row{display:flex;justify-content:space-between;font-size:15px}
+.row b{font-variant-numeric:tabular-nums;white-space:nowrap}
+input[type=range]{width:100%;height:40px;accent-color:var(--red)}
+.tg{display:flex;align-items:center;gap:10px;min-height:42px;font-weight:600}
+.tg input{width:22px;height:22px;accent-color:var(--red)}
+.btns{display:grid;gap:10px;margin:18px 0 12px}
+.big{min-height:58px;border:0;border-radius:16px;font-weight:700;font-size:18px}
+.big.rec{background:var(--red);color:#fff}
+.big.alt{background:#2a2a2e;color:var(--ink)}
+.tips{color:var(--mute);font-size:14px;padding-left:18px}
+.tips li{margin-bottom:6px}
+#err{display:none;background:#3a1512;color:#ffd2cd;padding:12px 14px;border-radius:12px;margin-top:10px;font-size:15px}
+
+/* stage */
+#stage{position:fixed;inset:0;background:#000;display:none;z-index:10;overflow:hidden}
+#stage.on{display:block}
+#cam{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+#dimL{position:absolute;inset:0;background:#000;pointer-events:none}
+#scroller{position:absolute;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+#scroller::-webkit-scrollbar{display:none}
+#ptext{color:#fff;font-weight:700;line-height:1.3;white-space:pre-wrap;overflow-wrap:break-word;text-shadow:0 2px 6px rgba(0,0,0,.8);margin:0 auto}
+#ptext.mir{transform:scaleX(-1)}
+#cue{position:absolute;height:3px;background:var(--red);pointer-events:none;box-shadow:0 0 6px rgba(255,59,48,.7)}
+#shade{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.88) 45%);pointer-events:none}
+#count{position:absolute;inset:0;display:none;place-items:center;color:#fff;font-size:150px;font-weight:800;pointer-events:none;text-shadow:0 4px 20px #000}
+#count.on{display:grid}
+#hud{position:absolute;top:calc(8px + var(--st));right:calc(14px + var(--sr));display:flex;gap:10px;align-items:center;font-size:14px;color:#ddd;pointer-events:none;text-shadow:0 1px 3px #000}
+#recDot{display:none;align-items:center;gap:6px;font-weight:700;font-variant-numeric:tabular-nums}
+#recDot.on{display:flex}
+#recDot i{width:11px;height:11px;border-radius:50%;background:var(--red);animation:bl 1s infinite}
+@keyframes bl{50%{opacity:.25}}
+#bar{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(14px + var(--sb));display:flex;gap:8px;align-items:center;background:rgba(25,25,27,.88);padding:8px;border-radius:24px;transition:opacity .3s;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+#bar.hide{opacity:0;pointer-events:none}
+#bar button{min-width:50px;min-height:50px;border:0;border-radius:15px;background:#3a3a3e;color:#fff;font-weight:700;font-size:16px;padding:0 12px}
+#bRec{width:62px;height:62px;border-radius:50%!important;background:#fff!important;display:grid;place-items:center;padding:0!important}
+#bRec span{width:46px;height:46px;border-radius:50%;background:var(--red);transition:all .2s}
+#bRec.stop span{width:26px;height:26px;border-radius:6px}
+#bRec[hidden]{display:none}
+
+/* result */
+#result{position:fixed;inset:0;background:rgba(0,0,0,.94);z-index:20;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:calc(20px + var(--st)) 16px calc(20px + var(--sb))}
+#result.on{display:flex}
+#result video{max-width:100%;max-height:60vh;border-radius:14px;background:#111}
+#result .acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;width:100%;max-width:520px}
+#result .note{color:var(--mute);font-size:14px;text-align:center;max-width:520px}
+#saveLink{display:none;color:#ffb3ad;text-align:center}
+</style>
+</head>
+<body>
+<div class="wrap" id="setup">
+  <h1>Eye-Line Prompter</h1>
+  <p class="sub">Your script scrolls right next to the front camera while you record. Read the line on the red cue, and viewers see you looking at them.</p>
+
+  <label class="h" for="script">Script</label>
+  <textarea id="script" placeholder="Paste or type your script here…"></textarea>
+  <div class="meta"><span id="words">0 words</span><span id="eta"></span></div>
+
+  <div class="grid">
+    <div><div class="row"><span>Scroll speed</span><b id="vSpeed"></b></div><input type="range" id="speed" min="1" max="20" step="1"></div>
+    <div><div class="row"><span>Text size</span><b id="vSize"></b></div><input type="range" id="size" min="20" max="72" step="2"></div>
+    <div><div class="row"><span>Text column width</span><b id="vWidth"></b></div><input type="range" id="width" min="35" max="100" step="5"></div>
+    <div><div class="row"><span>Cue line position</span><b id="vCue"></b></div><input type="range" id="cuePos" min="6" max="45" step="1"></div>
+    <div><div class="row"><span>Camera preview brightness</span><b id="vPrev"></b></div><input type="range" id="prev" min="0" max="100" step="5"></div>
+    <div><div class="row"><span>Countdown</span><b id="vCount"></b></div><input type="range" id="countS" min="0" max="10" step="1"></div>
+    <label class="tg"><input type="checkbox" id="dim"> Fade text below the cue</label>
+    <label class="tg"><input type="checkbox" id="hq"> Record in 1080p (else 720p)</label>
+    <label class="tg"><input type="checkbox" id="mirror"> Mirror text (prompter glass)</label>
+  </div>
+
+  <div class="btns">
+    <button class="big rec" id="goRec">Open camera &amp; record</button>
+    <button class="big alt" id="goRead">Prompter only (no camera)</button>
+  </div>
+  <div id="err"></div>
+  <ul class="tips">
+    <li>Choose portrait or landscape <b>before</b> you tap Record, then keep the phone still. In landscape the text moves to the side where the camera is.</li>
+    <li>Tap the screen to pause or resume scrolling (recording keeps going). When paused, drag to move back.</li>
+    <li>When you stop, tap <b>Save</b>, then <b>Save Video</b> to put the clip in Photos.</li>
+    <li>Your script and settings stay on this phone.</li>
+  </ul>
+</div>
+
+<div id="stage">
+  <video id="cam" playsinline muted autoplay></video>
+  <div id="dimL"></div>
+  <div id="scroller"><div id="ptext"></div></div>
+  <div id="cue"></div>
+  <div id="shade"></div>
+  <div id="hud"><span id="recDot"><i></i><span id="recT">0:00</span></span><span id="spd"></span></div>
+  <div id="count"></div>
+  <div id="bar">
+    <button id="bExit">Done</button>
+    <button id="bSlow" aria-label="Slower">−</button>
+    <button id="bRec" aria-label="Record"><span></span></button>
+    <button id="bFast" aria-label="Faster">+</button>
+    <button id="bPlay">Pause</button>
+  </div>
+</div>
+
+<div id="result">
+  <video id="playback" playsinline controls></video>
+  <div class="acts">
+    <button class="big rec" id="rSave">Save</button>
+    <button class="big alt" id="rRetake">Retake</button>
+    <button class="big alt" id="rDone">Done</button>
+  </div>
+  <a id="saveLink">Tap here to open the video, then use Share → Save Video</a>
+  <p class="note">A retake or Done discards this clip unless you saved it.</p>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const sample="Hi everyone, welcome back to the channel!\n\nToday I'm going to show you something I've been working on.\n\nKeep your eyes on the red line. It sits right next to the camera, so it looks like you're talking straight to your viewers.\n\nTap the screen to pause the text. Drag to go back if you need to redo a line.\n\nLet's get started!";
+const defaults={speed:6,size:34,width:60,cuePos:12,prev:45,countS:3,dim:true,hq:true,mirror:false};
+let st={...defaults};
+try{const s=JSON.parse(localStorage.getItem('elp-settings')||'null');if(s)st={...st,...s}}catch(e){}
+let t0=null;try{t0=localStorage.getItem('elp-script')}catch(e){}
+$('script').value=t0?t0:sample;
+const nums=['speed','size','width','cuePos','prev','countS'],bools=['dim','hq','mirror'];
+nums.forEach(k=>$(k).value=st[k]);bools.forEach(k=>$(k).checked=st[k]);
+function save(){try{localStorage.setItem('elp-settings',JSON.stringify(st));localStorage.setItem('elp-script',$('script').value)}catch(e){}}
+const fmt=s=>{s=Math.max(0,Math.round(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+function labels(){
+  $('vSpeed').textContent=st.speed;$('vSize').textContent=st.size+' px';$('vWidth').textContent=st.width+'%';
+  $('vCue').textContent=st.cuePos+'%';$('vPrev').textContent=st.prev?st.prev+'%':'Off';$('vCount').textContent=st.countS?st.countS+' s':'Off';
+  const w=$('script').value.trim().split(/\s+/).filter(Boolean).length;
+  $('words').textContent=w+(w===1?' word':' words');$('eta').textContent='about '+fmt(w/150*60)+' at a normal pace';
+}
+nums.forEach(k=>$(k).addEventListener('input',e=>{st[k]=+e.target.value;labels();save();if(on)layout()}));
+bools.forEach(k=>$(k).addEventListener('change',e=>{st[k]=e.target.checked;save()}));
+$('script').addEventListener('input',()=>{labels();save()});
+labels();
+
+/* ---------- stage ---------- */
+const sc=$('scroller'),pt=$('ptext'),cam=$('cam');
+let on=false,camMode=false,stream=null,rec=null,chunks=[],recStart=0,recTimer=0,blobUrl='',lastBlob=null,mime='';
+let playing=false,last=0,acc=0,raf=0,hideT=0,countT=0,wake=null;
+
+function camSide(){
+  // which edge of the screen the front camera is on: top, left or right
+  if(window.innerWidth<=window.innerHeight)return 'top';
+  let a=(screen.orientation&&typeof screen.orientation.angle==='number')?screen.orientation.angle:window.orientation;
+  a=((+a||0)+360)%360;
+  return a===90?'left':'right';
+}
+function layout(){
+  const W=window.innerWidth,H=window.innerHeight,side=camSide();
+  pt.style.fontSize=st.size+'px';
+  pt.className=st.mirror?'mir':'';
+  $('dimL').style.opacity=camMode?(1-st.prev/100):1;
+  cam.style.display=camMode&&st.prev>0?'block':'none';
+  const cue=$('cue');
+  let cueY,colW;
+  if(side==='top'){
+    colW=W*st.width/100;cueY=H*st.cuePos/100+(st.cuePos<15?20:0);
+    pt.style.width=colW+'px';pt.style.margin='0 auto';
+    cue.style.left=((W-colW)/2-8)+'px';cue.style.width=(colW+16)+'px';
+  }else{
+    // landscape: hug the camera side, cue a little above middle
+    colW=Math.min(W*0.5,W*st.width/100);cueY=H*0.36;
+    pt.style.width=colW+'px';
+    const pad=24;
+    if(side==='left'){pt.style.margin='0 auto 0 '+pad+'px';cue.style.left=(pad-8)+'px'}
+    else{pt.style.margin='0 '+pad+'px 0 auto';cue.style.left=(W-colW-pad-8)+'px'}
+    cue.style.width=(colW+16)+'px';
+  }
+  cue.style.top=cueY+'px';
+  pt.style.paddingTop=Math.max(0,cueY-st.size*0.75)+'px';
+  pt.style.paddingBottom=H+'px';
+  const sh=$('shade');sh.style.display=st.dim?'block':'none';sh.style.top=(cueY+st.size*1.4)+'px';
+  $('spd').textContent='speed '+st.speed;
+}
+const pxs=()=>st.speed*st.size*0.045;
+function tick(t){
+  if(!playing)return;
+  if(last){acc+=pxs()*(t-last)/1000;const n=Math.floor(acc);if(n>=1){sc.scrollTop+=n;acc-=n}}
+  last=t;
+  if(sc.scrollTop+sc.clientHeight>=sc.scrollHeight-2){setPlay(false);return}
+  raf=requestAnimationFrame(tick);
+}
+function setPlay(p){
+  playing=p;last=0;acc=0;cancelAnimationFrame(raf);
+  $('bPlay').textContent=p?'Pause':'Play';
+  if(p){raf=requestAnimationFrame(tick);hideSoon()}else showBar();
+}
+function showBar(){clearTimeout(hideT);$('bar').classList.remove('hide')}
+function hideSoon(){clearTimeout(hideT);hideT=setTimeout(()=>{if(playing)$('bar').classList.add('hide')},2000)}
+function countdown(n,done){
+  const c=$('count');clearTimeout(countT);
+  if(n<=0){c.classList.remove('on');done();return}
+  c.textContent=n;c.classList.add('on');countT=setTimeout(()=>countdown(n-1,done),1000);
+}
+async function keepAwake(){try{if('wakeLock' in navigator)wake=await navigator.wakeLock.request('screen')}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(on&&document.visibilityState==='visible')keepAwake()});
+
+function showErr(m){const e=$('err');e.textContent=m;e.style.display='block'}
+async function openStage(withCam){
+  $('err').style.display='none';save();
+  camMode=withCam;
+  if(withCam){
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||!window.MediaRecorder){showErr('This browser cannot record video here. Open the app from your Home Screen or in Safari (iOS 14.3 or newer).');return}
+    const portrait=window.innerHeight>=window.innerWidth,lo=st.hq?1080:720,hi=st.hq?1920:1280;
+    try{
+      stream=await navigator.mediaDevices.getUserMedia({
+        video:{facingMode:'user',width:{ideal:portrait?lo:hi},height:{ideal:portrait?hi:lo},frameRate:{ideal:30}},
+        audio:{echoCancellation:true,noiseSuppression:true}
+      });
+    }catch(e){showErr('Camera or microphone access was refused. On iPhone: Settings → Safari → Camera and Microphone → Allow, then try again. ('+(e.name||e)+')');return}
+    cam.srcObject=stream;try{await cam.play()}catch(e){}
+  }
+  pt.textContent=$('script').value.trim()||'(Your script is empty.)';
+  $('bRec').hidden=!withCam;
+  $('stage').classList.add('on');document.body.style.overflow='hidden';on=true;
+  layout();sc.scrollTop=0;keepAwake();showBar();
+  if(!withCam)countdown(st.countS,()=>setPlay(true));
+}
+function closeStage(){
+  stopRec(true);setPlay(false);clearTimeout(countT);$('count').classList.remove('on');
+  if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}
+  cam.srcObject=null;$('stage').classList.remove('on');document.body.style.overflow='';on=false;
+  try{wake&&wake.release()}catch(e){}wake=null;
+}
+function pickMime(){
+  const c=['video/mp4;codecs=avc1.640028,mp4a.40.2','video/mp4;codecs=avc1,mp4a','video/mp4','video/webm;codecs=vp9,opus','video/webm'];
+  for(const m of c){try{if(MediaRecorder.isTypeSupported(m))return m}catch(e){}}
+  return '';
+}
+function startRec(){
+  if(!stream||rec)return;
+  sc.scrollTop=0;$('bar').classList.add('hide');
+  countdown(st.countS,()=>{
+    mime=pickMime();chunks=[];
+    try{rec=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:st.hq?10000000:5000000}:{})}
+    catch(e){try{rec=new MediaRecorder(stream)}catch(e2){showBar();alertBox('Recording is not supported on this device.');return}}
+    rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
+    rec.onstop=finishRec;
+    rec.start(1000);recStart=Date.now();
+    $('bRec').classList.add('stop');$('recDot').classList.add('on');
+    recTimer=setInterval(()=>{$('recT').textContent=fmt((Date.now()-recStart)/1000)},500);
+    setPlay(true);
+  });
+}
+let discard=false;
+function stopRec(drop){
+  if(!rec)return;discard=!!drop;
+  try{rec.stop()}catch(e){}
+  clearInterval(recTimer);$('bRec').classList.remove('stop');$('recDot').classList.remove('on');$('recT').textContent='0:00';
+  setPlay(false);
+}
+function finishRec(){
+  const type=(rec&&rec.mimeType)||mime||'video/mp4';rec=null;
+  if(discard){chunks=[];return}
+  lastBlob=new Blob(chunks,{type});chunks=[];
+  if(blobUrl)URL.revokeObjectURL(blobUrl);
+  blobUrl=URL.createObjectURL(lastBlob);
+  const pb=$('playback');pb.src=blobUrl;
+  $('saveLink').style.display='none';
+  $('result').classList.add('on');
+}
+function alertBox(m){$('count').textContent='';showErr(m)}
+const ext=()=>lastBlob&&lastBlob.type.includes('webm')?'webm':'mp4';
+function fileName(){const d=new Date(),p=n=>String(n).padStart(2,'0');return 'take-'+d.getFullYear()+p(d.getMonth()+1)+p(d.getDate())+'-'+p(d.getHours())+p(d.getMinutes())+p(d.getSeconds())+'.'+ext()}
+$('rSave').addEventListener('click',async()=>{
+  if(!lastBlob)return;
+  const f=new File([lastBlob],fileName(),{type:lastBlob.type});
+  try{
+    if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]});return}
+  }catch(e){if(e&&e.name==='AbortError')return}
+  const a=$('saveLink');a.href=blobUrl;a.download=f.name;a.style.display='block';
+});
+function closeResult(){$('result').classList.remove('on');const pb=$('playback');pb.pause();pb.removeAttribute('src');pb.load()}
+$('rRetake').addEventListener('click',()=>{closeResult();sc.scrollTop=0;showBar()});
+$('rDone').addEventListener('click',()=>{closeResult();closeStage()});
+
+$('goRec').addEventListener('click',()=>openStage(true));
+$('goRead').addEventListener('click',()=>openStage(false));
+$('bExit').addEventListener('click',e=>{e.stopPropagation();if(rec){stopRec(false);return}closeStage()});
+$('bRec').addEventListener('click',e=>{e.stopPropagation();rec?stopRec(false):startRec()});
+$('bPlay').addEventListener('click',e=>{e.stopPropagation();setPlay(!playing)});
+function bump(d,e){e.stopPropagation();st.speed=Math.min(20,Math.max(1,st.speed+d));$('speed').value=st.speed;$('spd').textContent='speed '+st.speed;labels();save();if(playing)hideSoon()}
+$('bSlow').addEventListener('click',e=>bump(-1,e));
+$('bFast').addEventListener('click',e=>bump(1,e));
+let moved=false;
+sc.addEventListener('touchstart',()=>{moved=false},{passive:true});
+sc.addEventListener('touchmove',()=>{moved=true;if(playing)setPlay(false)},{passive:true});
+sc.addEventListener('click',()=>{
+  if(moved||$('count').classList.contains('on'))return;
+  if(playing)setPlay(false);else if(rec||!camMode)setPlay(true);else showBar();
+});
+window.addEventListener('resize',()=>{if(on)layout()});
+window.addEventListener('orientationchange',()=>setTimeout(()=>{if(on)layout()},300));
+document.addEventListener('keydown',e=>{
+  if(!on)return;
+  if(e.key===' '){e.preventDefault();setPlay(!playing)}else if(e.key==='ArrowUp')bump(1,e);else if(e.key==='ArrowDown')bump(-1,e);
+});
+}
+</script>
+</body>
+</html>
