@@ -84,10 +84,10 @@ input[type=range]{width:100%;height:40px;accent-color:var(--red)}
   <div class="meta"><span id="words">0 words</span><span id="eta"></span></div>
 
   <div class="grid">
-    <div><div class="row"><span>Scroll speed</span><b id="vSpeed"></b></div><input type="range" id="speed" min="1" max="20" step="1"></div>
+    <div><div class="row"><span>Scroll speed</span><b id="vSpeed"></b></div><input type="range" id="speed" min="10" max="60" step="1"></div>
     <div><div class="row"><span>Text size</span><b id="vSize"></b></div><input type="range" id="size" min="20" max="72" step="2"></div>
     <div><div class="row"><span>Text column width</span><b id="vWidth"></b></div><input type="range" id="width" min="35" max="100" step="5"></div>
-    <div><div class="row"><span>Cue line position</span><b id="vCue"></b></div><input type="range" id="cuePos" min="6" max="45" step="1"></div>
+    <div><div class="row"><span>Cue line position</span><b id="vCue"></b></div><input type="range" id="cuePos" min="1" max="45" step="1"></div>
     <div><div class="row"><span>Camera preview brightness</span><b id="vPrev"></b></div><input type="range" id="prev" min="0" max="100" step="5"></div>
     <div><div class="row"><span>Countdown</span><b id="vCount"></b></div><input type="range" id="countS" min="0" max="10" step="1"></div>
     <label class="tg"><input type="checkbox" id="dim"> Fade text below the cue</label>
@@ -108,6 +108,7 @@ input[type=range]{width:100%;height:40px;accent-color:var(--red)}
   </ul>
 </div>
 
+<div id="sa" style="position:fixed;top:0;left:0;width:1px;height:env(safe-area-inset-top);visibility:hidden;pointer-events:none"></div>
 <div id="stage">
   <video id="cam" playsinline muted autoplay></video>
   <div id="dimL"></div>
@@ -140,9 +141,10 @@ input[type=range]{width:100%;height:40px;accent-color:var(--red)}
 {
 const $=id=>document.getElementById(id);
 const sample="Hi everyone, welcome back to the channel!\n\nToday I'm going to show you something I've been working on.\n\nKeep your eyes on the red line. It sits right next to the camera, so it looks like you're talking straight to your viewers.\n\nTap the screen to pause the text. Drag to go back if you need to redo a line.\n\nLet's get started!";
-const defaults={speed:6,size:34,width:60,cuePos:12,prev:45,countS:3,dim:true,hq:true,mirror:false};
+const defaults={speed:25,size:34,width:60,cuePos:3,prev:45,countS:3,dim:true,hq:true,mirror:false};
 let st={...defaults};
-try{const s=JSON.parse(localStorage.getItem('elp-settings')||'null');if(s)st={...st,...s}}catch(e){}
+try{const s=JSON.parse(localStorage.getItem('elp-settings')||'null');if(s){if(s.v!==2){delete s.speed;delete s.cuePos}st={...st,...s}}}catch(e){}
+st.v=2;
 let t0=null;try{t0=localStorage.getItem('elp-script')}catch(e){}
 $('script').value=t0?t0:sample;
 const nums=['speed','size','width','cuePos','prev','countS'],bools=['dim','hq','mirror'];
@@ -182,7 +184,7 @@ function layout(){
   const cue=$('cue');
   let cueY,colW;
   if(side==='top'){
-    colW=W*st.width/100;cueY=H*st.cuePos/100+(st.cuePos<15?20:0);
+    colW=W*st.width/100;cueY=Math.max(($('sa').offsetHeight||0)+st.size*1.05,H*st.cuePos/100);
     pt.style.width=colW+'px';pt.style.margin='0 auto';
     cue.style.left=((W-colW)/2-8)+'px';cue.style.width=(colW+16)+'px';
   }else{
@@ -307,9 +309,9 @@ $('goRead').addEventListener('click',()=>openStage(false));
 $('bExit').addEventListener('click',e=>{e.stopPropagation();if(rec){stopRec(false);return}closeStage()});
 $('bRec').addEventListener('click',e=>{e.stopPropagation();rec?stopRec(false):startRec()});
 $('bPlay').addEventListener('click',e=>{e.stopPropagation();setPlay(!playing)});
-function bump(d,e){e.stopPropagation();st.speed=Math.min(20,Math.max(1,st.speed+d));$('speed').value=st.speed;$('spd').textContent='speed '+st.speed;labels();save();if(playing)hideSoon()}
-$('bSlow').addEventListener('click',e=>bump(-1,e));
-$('bFast').addEventListener('click',e=>bump(1,e));
+function bump(d,e){e.stopPropagation();st.speed=Math.min(60,Math.max(10,st.speed+d));$('speed').value=st.speed;$('spd').textContent='speed '+st.speed;labels();save();if(playing)hideSoon()}
+$('bSlow').addEventListener('click',e=>bump(-3,e));
+$('bFast').addEventListener('click',e=>bump(3,e));
 let moved=false;
 sc.addEventListener('touchstart',()=>{moved=false},{passive:true});
 sc.addEventListener('touchmove',()=>{moved=true;if(playing)setPlay(false)},{passive:true});
