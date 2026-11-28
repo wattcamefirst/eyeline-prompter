@@ -170,6 +170,7 @@ function camSide(){
   if(window.innerWidth<=window.innerHeight)return 'top';
   let a=(screen.orientation&&typeof screen.orientation.angle==='number')?screen.orientation.angle:window.orientation;
   a=((+a||0)+360)%360;
+  if(a===0||a===180)return 'top'; // laptop/desktop: webcam sits top-centre
   return a===90?'left':'right';
 }
 function layout(){
